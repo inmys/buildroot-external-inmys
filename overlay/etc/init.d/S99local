@@ -1,17 +1,25 @@
 #!/bin/sh
+#
+# Mount the data partition (/opt, p4) of the medium we booted from.
+#
+# Device numbers are not used: mmc0 is eMMC and mmc1 is the SD card, so mounting
+# by number would attach the data of the other medium when booting from SD.
+# The PARTUUID is derived from the kernel command line.
 
-# for debug
-mount -t debugfs debugfs /sys/kernel/debug
+mount -t debugfs debugfs /sys/kernel/debug 2>/dev/null
 
-if [ -e /dev/mmcblk1p3 ]; then
-	# mount sdcard partition 3 to /opt
-	mount /dev/mmcblk1p3 /opt
-else
-	# mount emmp partition 3 to /opt
-	mount /dev/mmcblk0p3 /opt
+if ! mountpoint -q /opt; then
+	root=$(sed -n 's/.*root=PARTUUID=\([^ ]*\).*/\1/p' /proc/cmdline)
+	data="${root%-??}-04"
+	if [ -n "$data" ] && [ -e "/dev/disk/by-partuuid/$data" ]; then
+		mount -o noatime "/dev/disk/by-partuuid/$data" /opt || \
+			echo "S99local: cannot mount $data on /opt" >&2
+	else
+		mount -L store /opt 2>/dev/null || \
+			echo "S99local: data partition not found, /opt stays on rootfs" >&2
+	fi
 fi
 
-if [ -e /opt/postup.sh ]; then
+if [ -x /opt/postup.sh ]; then
 	. /opt/postup.sh
 fi
-
