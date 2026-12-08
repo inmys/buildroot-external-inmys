@@ -334,13 +334,13 @@
 };
 
 
-&can0 { /* SMARC CAN0 -> CAN A */
- 	status = "okay";
-};
+//&can0 { /* SMARC CAN0 -> CAN A */
+// 	status = "okay";
+//};
 
-&can2 { /* SMARC CAN1 -> CAN B */
- 	status = "okay";
- };
+//&can2 { /* SMARC CAN1 -> CAN B */
+// 	status = "okay";
+// };
 
 &sata_usb3_mux_hog {
 	output-low; /* SMARC SATA1 */

@@ -1,0 +1,61 @@
+# boot.cmd — A/B slot selection.
+#
+# The retry counter and the slot switch live here instead of U-Boot's bootcount:
+# the state is a plain text file /ab.state on the FAT32 boot partition (p1), so
+# it works the same on eMMC and on SD and survives a U-Boot update.
+#
+# mkdisk.py substitutes the mmc device number (0 — eMMC, 1 — SD),
+# the root PARTUUIDs of slots A and B and the DTB file name.
+
+setenv mmcdev __MMCDEV__
+setenv part_a 2
+setenv part_b 3
+setenv root_a __ROOT_A__
+setenv root_b __ROOT_B__
+
+# State: slot=a|b, tries=0..2, pending=0|1
+if fatload mmc ${mmcdev}:1 0x02000000 /ab.state; then
+	env import -t 0x02000000 ${filesize}
+fi
+
+if test -z "${slot}"; then setenv slot a; fi
+if test -z "${tries}"; then setenv tries 0; fi
+if test -z "${pending}"; then setenv pending 0; fi
+
+echo "A/B: slot=${slot} tries=${tries} pending=${pending}"
+
+# Count attempts only for an unconfirmed update:
+# first boot tries=1, second tries=2, third one rolls back.
+if test "${pending}" = "1"; then
+	if test "${tries}" = "0"; then
+		setenv tries 1
+	elif test "${tries}" = "1"; then
+		setenv tries 2
+	else
+		echo "A/B: boot limit reached, rolling back"
+		if test "${slot}" = "a"; then setenv slot b; else setenv slot a; fi
+		setenv tries 0
+		setenv pending 0
+	fi
+fi
+
+# Persist the state. If the write fails we still boot: without the state file
+# rollback will not happen, but the system comes up.
+env export -t 0x02000000 slot tries pending
+fatwrite mmc ${mmcdev}:1 0x02000000 /ab.state ${filesize} || echo "A/B: cannot save state"
+
+if test "${slot}" = "a"; then
+	setenv slotpart ${part_a}
+	setenv rootuuid ${root_a}
+else
+	setenv slotpart ${part_b}
+	setenv rootuuid ${root_b}
+fi
+
+echo "A/B: booting slot ${slot} (mmc ${mmcdev}:${slotpart})"
+load mmc ${mmcdev}:${slotpart} 0x02080000 /boot/Image || echo "A/B: no kernel in slot ${slot}"
+load mmc ${mmcdev}:${slotpart} 0x0a100000 /boot/__DTB__ || echo "A/B: no dtb in slot ${slot}"
+
+# ds=nocloud is required by cloud-init on Ubuntu; Buildroot ignores it.
+setenv bootargs earlycon=uart8250,mmio32,0xfe660000 console=ttyS2,1500000 root=PARTUUID=${rootuuid} rootwait rw ds=nocloud;s=/var/lib/cloud/seed/nocloud/
+booti 0x02080000 - 0x0a100000
