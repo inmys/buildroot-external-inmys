@@ -45,7 +45,7 @@ CONFIG_CMD_I2C=y
 CONFIG_CMD_MMC=y
 CONFIG_CMD_PCI=y
 CONFIG_CMD_USB=y
-# CONFIG_CMD_SETEXPR is not set
+CONFIG_CMD_SETEXPR=y
 CONFIG_CMD_PMIC=y
 CONFIG_CMD_REGULATOR=y
 # CONFIG_SPL_DOS_PARTITION is not set
@@ -53,6 +53,9 @@ CONFIG_SPL_OF_CONTROL=y
 CONFIG_OF_LIVE=y
 CONFIG_OF_SPL_REMOVE_PROPS="pinctrl-0 pinctrl-names clock-names interrupt-parent assigned-clocks assigned-clock-rates assigned-clock-parents"
 CONFIG_ENV_IS_IN_MMC=y
+# Environment lives in the 16 MiB gap before p1. The rockchip default
+# (0x3f8000) falls inside the U-Boot image, so saveenv would corrupt it.
+CONFIG_ENV_OFFSET=0xE00000
 CONFIG_SYS_RELOC_GD_ENV_ADDR=y
 CONFIG_SPL_DM_SEQ_ALIAS=y
 CONFIG_SPL_REGMAP=y
@@ -99,3 +102,22 @@ CONFIG_USB_EHCI_GENERIC=y
 CONFIG_USB_OHCI_HCD=y
 CONFIG_USB_OHCI_GENERIC=y
 CONFIG_ERRNO_STR=y
+
+# --- standard boot: bootflow scan finds /boot.scr on the boot partition ---
+CONFIG_BOOTSTD=y
+CONFIG_BOOTSTD_DEFAULTS=y
+# bootflow scan -l / bootmeth order for on-board diagnostics
+CONFIG_BOOTSTD_FULL=y
+CONFIG_BOOTMETH_SCRIPT=y
+CONFIG_USE_BOOTCOMMAND=y
+CONFIG_BOOTDELAY=2
+# NPU power-up on the PMIC before scanning, then bootflow (same as the old
+# reference binary). boot.scr does the A/B slot selection.
+CONFIG_BOOTCOMMAND="i2c dev 0; i2c mw 0x20 0xc4.1 0x26; i2c mw 0x20 0xb1.1 0x8f; mmc dev 1; mmc rescan; bootflow scan -b mmc1; mmc dev 0; mmc rescan; bootflow scan -b mmc0"
+
+# --- filesystems used by boot.scr (fatload/fatwrite, load from ext4) ---
+CONFIG_CMD_FAT=y
+CONFIG_FS_FAT=y
+CONFIG_CMD_EXT4=y
+CONFIG_FS_EXT4=y
+CONFIG_CMD_FS_GENERIC=y
