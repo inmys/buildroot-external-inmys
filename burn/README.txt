@@ -9,12 +9,14 @@ rk3568-br-sd.dd     тот же образ для SD-карты (метка stor
 boot.img            раздел p1 отдельно: boot.scr + ab.state
 slot-a.img          корневая ФС слота A
 slot-b.img          корневая ФС слота B
-store.img           пустой раздел /opt
 mbr.dat             таблица разделов
 u-boot-rockchip.bin загрузчик (в образах он уже записан в сектор 64)
 rk3568_ddr_1332MHz_v1.23.bin, rk356x_usbplug_v1.17.bin
                     загрузчики Rockchip для режима Maskrom
+layout.env, mkdisk.py, boot.cmd.in
+                    служебные файлы, без них burn.sh не работает
 SHA256SUMS          контрольные суммы образов
+README.txt          этот файл
 burn.sh             прошивка eMMC (Maskrom, xrock) и SD-карты
 
 Требования

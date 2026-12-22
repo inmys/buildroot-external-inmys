@@ -45,9 +45,14 @@ DD_EMMC  := $(CURDIR)/rk3568-br-emmc.dd
 DD_SD    := $(CURDIR)/rk3568-br-sd.dd
 DD_SLOTS := $(CURDIR)/rk3568-br-emmc-slots.dd
 
+# Everything burn.sh needs at runtime.  The full .dd images already contain
+# the data partition, so store.img is not shipped separately.
 RELEASE_FILES := $(BURN_SH) $(DD_EMMC) $(DD_SD) \
-                 $(BOOT_IMG) $(SLOT_A) $(SLOT_B) $(STORE_IMG) $(MBR_DAT) \
-                 $(UBOOT) $(DDR_BIN) $(USBPLUG)
+                 $(BOOT_IMG) $(SLOT_A) $(SLOT_B) $(MBR_DAT) \
+                 $(UBOOT) $(DDR_BIN) $(USBPLUG) \
+                 $(LAYOUT) $(MKDISK) $(BOOTCMD) $(CURDIR)/README.txt
+
+RELEASE_DIR := $(CURDIR)/release-stage
 
 .PHONY: all release check clean force force-rootfs slots-only rootfs uboot boot
 
@@ -61,16 +66,13 @@ release: $(BUNDLE)
 	@echo "[+] release bundle ready:"
 	@ls -lh $(BUNDLE)
 
-$(BUNDLE): $(DD_EMMC) $(DD_SD) $(BURN_SH) $(DDR_BIN) $(USBPLUG)
-	cd $(CURDIR) && sha256sum $(notdir $(RELEASE_FILES)) > $(notdir $(SHA256))
-	tar -cSf - -C $(CURDIR)/.. \
-		--exclude='$(notdir $(CURDIR))/$(notdir $@)' \
-		--exclude='$(notdir $(CURDIR))/$(notdir $(DD_SLOTS))' \
-		--exclude='$(notdir $(CURDIR))/Makefile' \
-		--exclude='$(notdir $(CURDIR))/mkdisk.py' \
-		--exclude='$(notdir $(CURDIR))/layout.env' \
-		--exclude='$(notdir $(CURDIR))/boot.cmd.in' \
-		$(notdir $(CURDIR)) | xz -T0 -3 > $@
+$(BUNDLE): $(RELEASE_FILES)
+	rm -rf $(RELEASE_DIR)
+	mkdir -p $(RELEASE_DIR)/burn
+	cp -a $(RELEASE_FILES) $(RELEASE_DIR)/burn/
+	cd $(RELEASE_DIR)/burn && sha256sum $(notdir $(RELEASE_FILES)) > SHA256SUMS
+	tar -cSJf $@ -C $(RELEASE_DIR) burn
+	rm -rf $(RELEASE_DIR)
 
 
 # --- Buildroot inputs ------------------------------------------------------
@@ -138,6 +140,7 @@ clean:
 	rm -f $(DD_EMMC) $(DD_SD) $(DD_SLOTS) $(BUNDLE) $(SHA256) \
 		boot.img slot-a.img slot-b.img store.img mbr.dat \
 		u-boot-rockchip.bin
+	rm -rf $(RELEASE_DIR)
 
 
 force: clean all

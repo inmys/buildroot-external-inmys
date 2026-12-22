@@ -7,3 +7,4 @@ u-boot-rockchip.bin
 *.tar.xz
 SHA256SUMS
 __pycache__/
+release-stage/
